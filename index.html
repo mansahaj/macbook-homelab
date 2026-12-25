@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My MacBook cybersecurity lab | Mansahaj Singh Popli</title>
-<meta name="description" content="A two-VM cybersecurity lab on an Intel MacBook. Follow the firewall checks, monitoring stack and a single HTTP request from a private decoy to Grafana.">
+<meta name="description" content="A two-VM cybersecurity lab on an Intel MacBook. See how Docker, nftables, Tailscale, Prometheus, Grafana Alloy and Loki fit together.">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#111421;--blue:#283bce;--lime:#d1ff4c;--paper:#faf9f4;--line:#d3d6dc}
@@ -36,35 +36,6 @@ pre code{font-size:inherit;background:none;padding:0}
 .wide{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45;text-align:left}th,td{padding:10px;border-bottom:1px solid var(--line)}th{background:#191b2a;color:white}
 .plate{padding:26px;border-radius:14px;font-size:16px;line-height:1.42}
 .plate small{display:block;margin-bottom:18px}
-.pair,.trio{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
-.node,.end{background:#272e46;padding:14px;border-radius:7px;overflow-wrap:anywhere}
-.node b,.end b{display:block;font-size:18px;letter-spacing:-.02em}
-.node em{font:13px/1.6 monospace;color:#c3cced}
-.vm{padding:16px;border:1px solid #6370a0;border-radius:10px}
-.vm:last-child{border-color:#a0bf58}
-.vm>b{font:700 21px monospace;color:#a8b7ff}
-.vm:last-child>b{color:var(--lime)}
-.vm .node{margin-top:10px;font-size:14px}
-.vm>div:first-of-type{font-size:14px;margin:5px 0 16px}
-.exchange{text-align:center;font-size:14px;color:#c3cced}
-.exchange div{font:600 14px/1.6 monospace;color:var(--lime);margin-top:16px}
-.flow{text-align:center}
-.arr{padding:7px 0;font:14px/1.5 monospace;color:#d6ddfa}
-.arr:before{content:'↓ ';color:var(--lime);font-weight:bold}
-.end{background:var(--lime);color:var(--ink);text-align:center}
-.join{height:22px;margin:0 25%;border:solid #9aa8e5;border-width:0 2px 2px}
-.join:after{content:'';display:block;background:#9aa8e5;width:2px;height:15px;margin:20px auto 0}
-.join+.end{margin-top:14px}
-.track{display:flex;margin:16px 0 0;justify-content:space-between;position:relative}
-.track:before{content:'';position:absolute;top:6px;left:0;right:0;height:2px;background:linear-gradient(to right,#99acff 57.14%,#ff9570 57.14%)}
-.point{position:relative;font-size:14px}
-.point:before{content:'';display:block;width:14px;height:14px;background:#99acff;border-radius:50%;margin-bottom:12px}
-.point:nth-child(2){position:absolute;top:0;left:57.14%;transform:translateX(-50%);text-align:center}
-.point:nth-child(2):before{background:#ff9570;margin-inline:auto}
-.point:last-child{text-align:right}
-.point:last-child:before{background:var(--lime);margin-left:auto}
-.point b{display:block;font:600 16px/1.6 monospace}
 #paths{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 button{cursor:pointer;font:600 15px system-ui;color:white;background:transparent;border:1px solid #8794b8;border-radius:30px;padding:8px 14px}
 button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
@@ -75,31 +46,71 @@ footer{text-align:center;padding:36px}
 #jump{position:fixed;right:12px;bottom:12px;color:var(--ink);background:var(--lime);padding:6px 15px;text-decoration:none;font:700 14px/1.6 system-ui}
 @media(max-width:760px){header{display:block;padding:32px 20px}header img{margin-top:26px}body{font-size:17px}main{padding:26px 18px 60px}.plate{padding:16px;font-size:14px}.node,.end,.vm{padding:10px}.node b,.end b{font-size:16px}.trio,nav,.machines{grid-template-columns:1fr}.pair{gap:8px}.point,.arr{font-size:12px}.point b{font-size:13px}pre{font-size:13px}td,th{padding:7px}table{font-size:14px}}
 @media print{#jump,#paths{display:none}.plate{print-color-adjust:exact}figure{break-inside:avoid}}
+
+.drawing{max-width:640px;margin:auto;overflow-x:auto;border-radius:12px}
+.drawing svg{display:block;width:100%;height:auto}
+.node,.end{padding:12px;border-radius:8px;background:#27304a}
+.end{background:var(--lime);color:var(--ink)}
+.arr{padding:6px;font:14px/1.5 monospace;color:#d6ddfa}
+.arr:before{content:"↓ ";color:var(--lime)}
+.flow{text-align:center}
+h3{font-size:1.26em;letter-spacing:-.025em;line-height:1.3;margin:32px 0 12px}
+h3+p{margin-top:0}
+figcaption{max-width:640px;margin:10px auto}
+.notes{margin:24px 0}
+.drawing:focus-visible{outline:3px solid var(--blue)}
+@media(max-width:490px){.drawing svg{min-width:465px}.drawing{border:1px solid #26304b}.scrolltip{display:block;color:#52586c;font-size:13px}}
+@media(min-width:491px){.scrolltip{display:none}}
 </style>
 <header id="top"><div><small>MANSAHAJ SINGH POPLI &nbsp; / &nbsp; DEC 2026</small><h1>How I turned my old MacBook into a <span>cybersecurity lab</span></h1>
-<p>Two Ubuntu VMs. Nine containers. $0 in new hardware.</p><a href="homelab.pdf">Slide tour (PDF)</a><a href="https://github.com/mansahaj/macbook-homelab#readme">Rebuild it on GitHub ↗</a></div>
+<p>Two Ubuntu VMs, private remote access and a monitoring stack on hardware I already owned.</p><a href="homelab.pdf">Slide tour (PDF)</a><a href="https://github.com/mansahaj/macbook-homelab#readme">Rebuild it on GitHub ↗</a></div>
 <img src="macbook.png" alt="My Intel MacBook Pro displaying Grafana"></header>
-<main>
-<p class="lead">My first question was whether I needed to buy a hard drive. A week later I was trying to figure out why one request for a fictional company’s inventory page had produced two log entries.</p>
-<p>I wanted somewhere to run small security experiments and a way to see what happened afterwards. I had a spare Intel MacBook Pro. The hard part was keeping the machine that ran the experiment away from the tools I used to observe it.</p>
-<nav id="contents" aria-label="Chapters"><a href="#architecture">01 &nbsp; The two VMs</a><a href="#signals">02 &nbsp; Monitoring</a><a href="#access">03 &nbsp; Access and TLS</a><a href="#isolation">04 &nbsp; Network isolation</a><a href="#trace">05 &nbsp; Inside the honeypot</a><a href="#recovery">06 &nbsp; Recovery and limits</a></nav><div class="eyebrow" id="architecture">01 / THE TWO VMS</div><h2>One laptop, two different jobs</h2>
-<p>The Mac had six CPU cores, 16 GB of RAM and 213 GiB free on its SSD. I kept macOS and used Multipass to run Ubuntu 24.04 twice. Each VM has its own kernel, network interfaces and Docker engine.</p>
-<figure><div class="plate">
-<small>INTEL MACBOOK PRO &nbsp; / &nbsp; macOS + MULTIPASS</small>
-<div class="pair machines">
-<div class="vm"><b>lab-core</b><div>2 vCPU · 4 GB RAM · 50 GB disk</div>
-<div class="node"><b>Manage access</b>Caddy routes HTTPS. Portainer manages Docker.</div>
-<div class="node"><b>Watch the VM</b>Uptime Kuma checks services. Prometheus collects host and cAdvisor metrics.</div>
-<div class="node"><b>Investigate</b>Alloy ships selected logs to Loki. Grafana queries logs and metrics.</div></div>
-<div class="vm"><b>lab-security</b><div>4 vCPU · 6 GB RAM · 60 GB disk</div>
-<div class="node"><b>Run the experiment</b>A disposable client requests a file from the Northstar decoy.</div>
-<div class="node"><b>Limit traffic</b>The research bridge has no default gateway. The VM filters outbound traffic.</div>
-<div class="node"><b>Keep evidence locally</b>Docker records the URL and response until I export them.</div></div>
-</div>
-<div class="exchange"><div>Core &nbsp; → &nbsp; Mac &nbsp; → &nbsp; Security</div>BusyBox image archive<div>Core &nbsp; ← &nbsp; Mac &nbsp; ← &nbsp; Security</div>Timestamped request logs</div>
-</div><figcaption>Final allocation. Both guests share the same physical SSD and power supply. If the Mac sleeps, monitoring stops too.</figcaption></figure>
-<p>I started with Core alone. Each Docker Compose project groups related services into a stack. I can change the logging stack without recreating Grafana. Named volumes keep its dashboards and other application data across container replacements.</p>
-<p class="hint">Open any build note for the commands and results. Mac means the Intel host. Core and Security are Ubuntu shells. For a fresh install, use the <a href="https://github.com/mansahaj/macbook-homelab#readme">ordered setup guide</a>.</p>
+<main><p class="lead">I wanted to open my laptop, see what was running on my server and figure out why something had gone wrong without signing into every container.</p>
+<p>The server was an old Intel MacBook Pro. My first question was whether I needed another hard drive. With 213 GiB free on the SSD, I decided to start with what I had. The harder part turned out to be deciding which services should be able to talk to each other.</p>
+<nav id="contents" aria-label="Chapters"><a href="#architecture">01 &nbsp; Host and virtual machines</a><a href="#access">02 &nbsp; Caddy and Tailscale</a><a href="#firewall">03 &nbsp; Core firewall</a><a href="#signals">04 &nbsp; Prometheus and Grafana</a><a href="#logs">05 &nbsp; Alloy and Loki</a><a href="#isolation">06 &nbsp; Research network</a><a href="#recovery">07 &nbsp; Storage and recovery</a><a href="https://github.com/mansahaj/macbook-homelab#readme">Rebuild the lab ↗</a></nav><div class="eyebrow" id="architecture">01 / HOST AND VIRTUAL MACHINES</div><h2>How the laptop runs the lab</h2>
+<p>Multipass lets me run Linux while keeping macOS as the host. I started with one Ubuntu VM, <strong>lab-core</strong>. It runs the services I use to manage the lab. Later I added <strong>lab-security</strong> so I could change network rules and run experiments without touching Core’s Docker engine.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 638" role="img" aria-label="Multipass hosts two VMs. The Mac copies research logs from Security to Core." font-family="Arial, sans-serif"><title>Multipass hosts two VMs. The Mac copies research logs from Security to Core.</title><defs><marker id="layouta5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="layoutffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="layoutcdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="layout78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="638" fill="#111727" rx="12"/>
+<rect x="129.0" y="16" width="302" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="43" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Intel MacBook Pro</text>
+<text x="280" y="65" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">macOS · 6 cores · 16 GB RAM</text>
+<path d="M280 80 V114" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#layoutcdf875)"/>
+<rect x="158.0" y="116" width="244" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="143" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Multipass</text>
+<text x="280" y="165" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Ubuntu 24.04 guests</text>
+<path d="M280 180 V202 H150 V228" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#layouta5bdff)"/>
+<path d="M280 180 V202 H410 V228" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#layout78e2db)"/>
+<rect x="26" y="230" width="248" height="314" rx="9" fill="#192237" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="150" y="258" fill="#a5bdff" text-anchor="middle" font-size="21" font-weight="700">lab-core</text>
+<text x="150" y="282" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">2 vCPU · 4 GB · 50 GB</text>
+<text x="150" y="317" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Access</text>
+<text x="150" y="338" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Caddy · Tailscale · SSH</text>
+<text x="150" y="377" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Operations</text>
+<text x="150" y="398" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Portainer · Uptime Kuma</text>
+<text x="150" y="437" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Metrics</text>
+<text x="150" y="458" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Prometheus · cAdvisor</text>
+<text x="150" y="497" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Logs and dashboards</text>
+<text x="150" y="518" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Alloy · Loki · Grafana</text>
+<rect x="286" y="230" width="248" height="314" rx="9" fill="#192237" stroke="#78e2db" stroke-width="1.3"/>
+<text x="410" y="258" fill="#78e2db" text-anchor="middle" font-size="21" font-weight="700">lab-security</text>
+<text x="410" y="282" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">4 vCPU · 6 GB · 60 GB</text>
+<text x="410" y="317" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Host controls</text>
+<text x="410" y="338" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">nftables · systemd</text>
+<text x="410" y="377" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Docker bridge</text>
+<text x="410" y="398" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">research-net</text>
+<text x="410" y="437" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Private workloads</text>
+<text x="410" y="458" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Test client · HTTP decoy</text>
+<text x="410" y="497" fill="#ffffff" text-anchor="middle" font-size="16" font-weight="700">Local evidence</text>
+<text x="410" y="518" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Timestamped Docker logs</text>
+<path d="M410 544 V590 H371" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#layout78e2db)"/>
+<rect x="192.0" y="558" width="176" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="585" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Mac host</text>
+<text x="280" y="607" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Batch transfer</text>
+<path d="M192 590 H150 V546" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#layoutcdf875)"/>
+</svg></div><figcaption>The two guests share the laptop’s hardware. The bottom arrows show a manual log transfer. Security has no standing connection to Loki.</figcaption></figure>
+<h3>Where Docker fits</h3>
+<p>Each VM boots its own Linux kernel. Inside a VM, containers share that kernel. I use Docker Compose to group related services into stacks. For example, the logging stack starts Alloy and Loki on the same private network. I can recreate that stack without restarting the reverse proxy.</p>
+<p>Core runs eight containers. Portainer gives me a browser view of their state and access to Docker through its management socket. That socket gives a service considerable control over the VM. I keep it away from the research workloads.</p>
+<p class="hint">Expand the build notes for terminal commands and configuration excerpts. Mac means the Intel host. Core and Security are separate Ubuntu shells.</p>
 <div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="01--what-would-fit-on-the-mac"><summary>01 / What would fit on the Mac?</summary>
 <p><strong>Mac · hardware inventory</strong></p>
 <pre class="sh"><code>system_profiler SPHardwareDataType | grep -E &#39;Model Identifier|Processor Name|Total Number of Cores|Memory&#39;
@@ -140,8 +151,7 @@ df -h /</code></pre>
 <p>The last two rows describe the same VM. I started with just the first row. At the final allocation, the two guests share six virtual CPUs and have 10 GB of configured memory between them. Both depend on one physical laptop. If it goes to sleep, the monitor goes to sleep with the thing it's monitoring.</p>
 <p><a href="https://github.com/mansahaj/macbook-homelab/blob/main/BUILD.md#01--what-would-fit-on-the-mac">View the full network and service diagram on GitHub</a></p>
 
-</details>
-<details id="02--my-first-linux-server"><summary>02 / My first Linux server</summary>
+</details><details id="02--my-first-linux-server"><summary>02 / My first Linux server</summary>
 <p><strong>Mac · create the management VM</strong></p>
 <pre class="sh"><code>multipass launch 24.04 --name lab-core --cpus 2 --memory 4G --disk 50G
 multipass list
@@ -156,8 +166,7 @@ free -h
 df -h /
 systemctl --failed --no-pager</code></pre>
 <p>I learned to glance at the prompt before pasting anything. I once tried <code>multipass restart lab-core</code> from inside lab-core. Ubuntu answered <code>multipass: command not found</code>. Another time I used the Mac version of <code>nc</code> with its <code>-G</code> timeout flag inside Ubuntu. The Linux version wanted <code>-w</code>. Neither error had anything to do with the firewall I was testing.</p>
-</details>
-<details id="03--from-hello-world-to-a-stack"><summary>03 / From hello-world to a stack</summary>
+</details><details id="03--from-hello-world-to-a-stack"><summary>03 / From hello-world to a stack</summary>
 <p><strong>Core · Docker setup and smoke test</strong></p>
 <pre class="sh"><code>sudo apt update
 sudo apt install docker.io docker-compose-v2
@@ -187,167 +196,40 @@ volumes:
 sudo docker compose ps
 sudo docker volume ls</code></pre>
 <p>I used bind mounts for files I wanted to edit, like the Prometheus configuration. I used named volumes for data the applications maintained, like Grafana's database. That distinction came up again when I started planning backups.</p>
-</details>
-</div><div class="eyebrow" id="signals">02 / MONITORING</div><h2>What does a green check prove?</h2>
-<p>I stopped Portainer on purpose. Its web interface disappeared, but the Docker daemon kept running, so Uptime Kuma could still check the port and I could start Portainer again from the shell.</p>
-<figure><div class="plate"><small>PORTAINER OUTAGE &nbsp; / &nbsp; LOCAL TIME</small>
-<div class="track"><div class="point"><b>23:13:53</b>Stop issued</div><div class="point"><b>23:14:33</b>Down</div><div class="point"><b>23:15:03</b>Up again</div></div></div>
-<figcaption>40 seconds from the stop command to detection. The next successful check came 30 seconds later. I didn’t record the restart time, so recovery time is still unknown. <a href="kuma.png">See the event history</a>.</figcaption></figure>
-<p>A port check can tell me when a service disappears. To work out why, I need to see what the VM was doing and what the application reported around that time.</p>
-<figure><div class="plate"><small>LAB-CORE &nbsp; / &nbsp; HOW DATA REACHES A PANEL</small>
-<div class="pair flow"><div><div class="node"><b>Metrics</b>Node Exporter for Ubuntu<br>cAdvisor for containers</div><div class="arr">scraped every 15 s</div><div class="node"><b>Prometheus</b>Time series</div><div class="arr">PromQL</div></div>
-<div><div class="node"><b>Logs</b>Selected Docker output and Caddy access logs</div><div class="arr">shipped by Alloy</div><div class="node"><b>Loki</b>Log streams</div><div class="arr">LogQL</div></div></div>
-<div class="end"><b>Grafana</b>Compare both over the same time window</div></div>
-<figcaption>Node Exporter runs directly on Core. Its CPU and memory readings cover that guest. The research VM has a separate log import path.</figcaption></figure>
-<p>My favourite false positive was cAdvisor. Docker said it was healthy, yet its memory endpoint returned just <code>id="/"</code>, the total for the root control group. After I added the containerd socket mount, I could see five named series, one for each container running then.</p>
-<figure><a href="grafana.png"><img src="grafana.png" loading="lazy" alt="Homelab dashboard with CPU, network traffic, memory, disk and uptime panels"></a><figcaption>My first Grafana dashboard, Homelab. I use the VM graphs to pick a time window, then look for the container responsible. <a href="https://github.com/mansahaj/macbook-homelab/tree/main/dashboards">Dashboard files</a></figcaption></figure>
-<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="04--the-40-seconds-i-spent-waiting-for-a-red-light"><summary>04 / The 40 seconds I spent waiting for a red light</summary>
-<p>My second container was Uptime Kuma. I pointed a monitor at Portainer, waited for a successful check, then deliberately stopped Portainer. I wanted to know whether the dashboard would notice and whether I could still manage Docker without the web interface.</p>
-<p><strong>Core · controlled outage</strong></p>
-<pre class="sh"><code>date -u
-sudo docker stop portainer
-# After observing the failed check in Kuma
-sudo docker start portainer
-sudo docker ps</code></pre>
-<p>The shell printed 07:13:53 UTC. Kuma displayed local time, so I had to put both clocks in the same time zone before subtracting them.</p>
-<div class="wide"><table>
-<thead>
-<tr class="header">
-<th>Event</th>
-<th>Local time</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Issued the stop command</td>
-<td>23:13:53</td>
-</tr>
-<tr class="even">
-<td>Kuma recorded the failed check</td>
-<td>23:14:33</td>
-</tr>
-<tr class="odd">
-<td>Kuma recorded recovery</td>
-<td>23:15:03</td>
-</tr>
-</tbody>
-</table></div>
-
-
-<p>It took roughly <strong>40 seconds to detect the outage</strong> in that run. The two Kuma events are 30 seconds apart. Those numbers answer different questions. I didn't record the exact time I started the container again, so I can't infer how long recovery took.</p>
-<p>Kuma stayed up because Docker was still running both services independently. A TCP check tells me that something accepts connections on a port. For Grafana, I also checked <code>/api/health</code> so I could see what the application said about its database.</p>
-</details>
-<details id="05--building-the-first-grafana-dashboard"><summary>05 / Building the first Grafana dashboard</summary>
-<p>Kuma could tell me that a service was reachable. I wanted to know what the machine was doing in the minutes before a failure. I installed Node Exporter as a systemd service in Ubuntu. It reports the VM's CPU, memory, disk and network activity. It can't see the entire Mac.</p>
-<p>I used a systemd drop-in to bind the exporter to loopback. The empty first <code>ExecStart</code> resets the command inherited from the packaged unit before I supply its replacement.</p>
-<pre class="ini"><code>[Service]
-ExecStart=
-ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=127.0.0.1:9100</code></pre>
-<p>Prometheus collects those readings. Grafana queries Prometheus and draws the panels. I ran those two containers with host networking on Core, so <code>127.0.0.1</code> referred to Ubuntu's network namespace. In a normal bridge container the same address would refer to the container itself. That one detail explains why a URL can work in a terminal and fail in a Grafana data source.</p>
-<p><strong>Core · final Prometheus scrape configuration</strong>, including the container collector I added next.</p>
-<pre class="yaml"><code>global:
-  scrape_interval: 15s
-scrape_configs:
-  - job_name: lab-core
-    static_configs:
-      - targets: [&quot;127.0.0.1:9100&quot;]
-  - job_name: cadvisor
-    static_configs:
-      - targets: [&quot;127.0.0.1:8080&quot;]
-  - job_name: prometheus
-    static_configs:
-      - targets: [&quot;127.0.0.1:9090&quot;]</code></pre>
-<p>I mounted the file into Prometheus, kept its time series in a volume and passed Grafana its initial admin password through a local secret file. I checked the mounted configuration before asking Prometheus to reread it.</p>
-<pre class="sh"><code>sudo docker exec prometheus promtool check config /etc/prometheus/prometheus.yml &amp;&amp;
-  sudo docker kill --signal=SIGHUP prometheus
-curl -fsS http://127.0.0.1:9090/-/ready
-curl -fsS http://127.0.0.1:9090/api/v1/targets | python3 -m json.tool</code></pre>
-<p>The word <code>kill</code> looked alarming. Here it sends the reload signal, SIGHUP. I initially saw only two results for <code>up</code>. When I checked the targets again, all three jobs reported healthy. A successful configuration check only tells me the file parses. I still have to wait for a scrape.</p>
-
-
-<p><strong>Grafana · CPU utilization in PromQL</strong></p>
-<pre class="promql"><code>100 * (1 - avg(rate(node_cpu_seconds_total{job=&quot;lab-core&quot;,mode=&quot;idle&quot;}[2m])))</code></pre>
-<p>The exporter counts seconds each virtual CPU spends idle. I take the rate over two minutes, average across CPUs and subtract the idle fraction from one. Multiplying by 100 gives the busy percentage. The two-minute window smooths short bursts even though Prometheus samples every 15 seconds.</p>
-</details>
-<details id="06--a-healthy-container-with-the-wrong-answer"><summary>06 / A healthy container with the wrong answer</summary>
-<p>I added cAdvisor to break resource use down by container. Docker reported it healthy. Its metrics endpoint responded. The memory output looked like this.</p>
-<pre class="text"><code>container_memory_working_set_bytes{id=&quot;/&quot;} 1.515241472e+09</code></pre>
-<p>The slash was the clue. I was looking at the root control group. If I wanted to know whether Grafana or Prometheus was using more memory, that one number was useless.</p>
-<p><strong>Core · inspect the collector directly</strong></p>
-<pre class="sh"><code>sudo docker logs cadvisor --tail 30
-curl -fsS http://127.0.0.1:8080/metrics | grep &quot;^container_memory_working_set_bytes&quot;
-sudo docker stats --no-stream</code></pre>
-<p>I checked the startup logs and the collector's mounts. On my installation, cAdvisor needed access to the containerd socket at <code>/run/containerd/containerd.sock</code>. After fixing the mount I checked the number of named series in Prometheus.</p>
-<pre class="promql"><code>count(container_memory_working_set_bytes{job=&quot;cadvisor&quot;,name!=&quot;&quot;})</code></pre>
-<p>I got <strong>five</strong>. That matched the five running containers at that stage. By the end Core ran eight. I checked the labels against <code>docker stats --no-stream</code> rather than treating five as a permanent target.</p>
-<p>A runtime socket is a sensitive interface. I kept the collector with the management services. The research containers have no Docker or containerd socket mounts.</p>
-</details>
-<details id="07--putting-logs-next-to-the-graphs"><summary>07 / Putting logs next to the graphs</summary>
-<p>A graph told me when to look. I still had to open a terminal and check each container's logs to find out what happened. I added Grafana Alloy to collect selected Docker logs and Loki to store them. The two shared a Compose network. Alloy could use the service name <code>loki</code> on that network. Grafana, on the host network, reached the same API on loopback.</p>
-<div class="wide"><table>
-<thead>
-<tr class="header">
-<th>Signal</th>
-<th>Collector</th>
-<th>Storage</th>
-<th>Query in Grafana</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>VM metrics</td>
-<td>Node Exporter</td>
-<td>Prometheus</td>
-<td>PromQL</td>
-</tr>
-<tr class="even">
-<td>Container metrics</td>
-<td>cAdvisor</td>
-<td>Prometheus</td>
-<td>PromQL</td>
-</tr>
-<tr class="odd">
-<td>Selected Docker logs</td>
-<td>Alloy</td>
-<td>Loki</td>
-<td>LogQL</td>
-</tr>
-<tr class="even">
-<td>Decoy logs</td>
-<td>Manual export and Python</td>
-<td>Loki</td>
-<td>LogQL</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>Core · Alloy selection rule</strong>. Docker discovery returns names with a leading slash. I filtered those names before turning them into a searchable <code>container</code> label.</p>
-<pre class="text"><code>rule {
-  source_labels = [&quot;__meta_docker_container_name&quot;]
-  regex = &quot;/(grafana|prometheus|cadvisor|uptime-kuma|caddy)&quot;
-  action = &quot;keep&quot;
-}
-rule {
-  source_labels = [&quot;__meta_docker_container_name&quot;]
-  regex = &quot;/(.*)&quot;
-  target_label = &quot;container&quot;
-}</code></pre>
-<p>The first time I asked Loki whether it was ready I got HTTP 503. The body said the ingester was waiting for 15 seconds after becoming ready. Using <code>curl -i</code> let me read that explanation. I saw a similar delay after a VM reboot, so I checked again before changing anything.</p>
-<pre class="sh"><code>curl -i http://127.0.0.1:3100/ready
-sudo docker logs alloy --tail 20
-curl -fsS http://127.0.0.1:3100/loki/api/v1/label/container/values</code></pre>
-<p>Once I added the web proxy, Loki returned five container names. That made sense even with eight containers running. The list represented the streams I'd selected. In Grafana Explore I could narrow the time range around a spike and use <code>{job="docker",container="grafana"} |= "error"</code> to look for matching lines.</p>
-</details>
-</div><div class="eyebrow" id="access">03 / ACCESS AND TLS</div><h2>Three sites behind one port</h2>
-<p>I gave each site a private name in the Mac’s hosts file. All three names point to Core. Caddy reads the hostname and forwards the request to the right service. I could finally forget the port numbers, but anyone who remembered them could still skip the proxy.</p>
-<figure><div class="plate"><small>ACCESS PATHS &nbsp; / &nbsp; CHOOSE A STARTING POINT</small>
-<div id="paths" role="group" aria-label="Source machine" hidden></div>
-<div aria-live="polite"><div id="route" class="flow"><div class="node">Intel Mac → Core over HTTPS</div><div class="arr">TCP 443</div><div class="end"><b>Caddy</b></div></div>
-<p id="explain">The Mac connects over the Multipass network. Direct backend ports are blocked.</p></div>
-</div><figcaption>The second Mac reaches Caddy through Tailscale Serve. Core drops SSH and HTTPS attempts from Security on the shared VM network. This diagram replays the configuration without contacting the lab.</figcaption></figure>
-<div class="wide"><table><thead><tr><th>Browser name</th><th>Caddy’s next connection</th></tr></thead><tbody>
-<tr><td>grafana.home.arpa</td><td>HTTP · 3000</td></tr><tr><td>uptime.home.arpa</td><td>HTTP · 3001</td></tr><tr><td>portainer.home.arpa</td><td>HTTPS · 9443</td></tr></tbody></table></div>
-<p>Portainer has two TLS connections. My browser trusts Caddy’s local certificate authority for <code>portainer.home.arpa</code>. Caddy separately verifies Portainer’s certificate using the name <code>localhost</code> printed on it. The upstream address is still Core’s private IP.</p>
-<p>Grafana listens on the VM itself. Docker forwards traffic for the other two. I put the firewall check before Docker rewrites the destination, so one set of rules sees all three original ports. I kept SSH open and scheduled a rollback in case I locked myself out.</p>
+</details></div><div class="eyebrow" id="access">02 / CADDY AND TAILSCALE</div><h2>How I reach the services</h2>
+<p>When I open <code>grafana.home.arpa</code> at home, my Mac’s hosts file points the name at Core’s local address. On my second Mac the same name points at Core’s Tailscale address. That lets me keep the same bookmarks on both machines.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 394" role="img" aria-label="Two private paths to Caddy and the three services behind it" font-family="Arial, sans-serif"><title>Two private paths to Caddy and the three services behind it</title><defs><marker id="weba5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="webffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="webcdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="web78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="394" fill="#111727" rx="12"/>
+<rect x="22.0" y="20" width="244" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="144" y="47" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Host Mac</text>
+<text x="144" y="69" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Core’s local IP · 443</text>
+<rect x="294.0" y="20" width="244" height="64" rx="9" fill="#20293e" stroke="#78e2db" stroke-width="1.3"/>
+<text x="416" y="47" fill="#78e2db" text-anchor="middle" font-size="17" font-weight="700">Second Mac</text>
+<text x="416" y="69" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Tailnet IP · 443</text>
+<path d="M144 84 V200" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#weba5bdff)"/>
+<text x="156" y="146" fill="#a5bdff" text-anchor="start" font-size="15" font-weight="400">Local HTTPS</text>
+<path d="M416 84 V110" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#web78e2db)"/>
+<rect x="294.0" y="112" width="244" height="64" rx="9" fill="#20293e" stroke="#78e2db" stroke-width="1.3"/>
+<text x="416" y="139" fill="#78e2db" text-anchor="middle" font-size="17" font-weight="700">Tailscale Serve</text>
+<text x="416" y="161" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">TCP → 127.0.0.1:8443</text>
+<path d="M416 176 V200" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#web78e2db)"/>
+<rect x="23.0" y="202" width="514" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="229" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Caddy · HTTPS on 443</text>
+<text x="280" y="251" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Select a backend by the requested hostname</text>
+<path d="M98 266 V308" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#webcdf875)"/>
+<rect x="14.0" y="310" width="168" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="98" y="337" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Grafana</text>
+<text x="98" y="359" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">HTTP · 3000</text>
+<path d="M280 266 V308" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#webcdf875)"/>
+<rect x="196.0" y="310" width="168" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="337" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Uptime Kuma</text>
+<text x="280" y="359" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">HTTP · 3001</text>
+<path d="M462 266 V308" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#webcdf875)"/>
+<rect x="378.0" y="310" width="168" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="462" y="337" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Portainer</text>
+<text x="462" y="359" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">HTTPS · 9443</text>
+</svg></div><figcaption>Both Macs use the same site names. The rebuild maps the remote TCP stream to a loopback port on Core. Caddy handles the browser’s TLS connection on either route.</figcaption></figure>
+<p><strong>Tailscale</strong> gives the second Mac a private route to Core. <strong>Caddy</strong> handles HTTPS and chooses the service by name. The three names start with <code>grafana</code>, <code>uptime</code> and <code>portainer</code>. Caddy records the requests in its access log.</p>
+<p>I installed Caddy’s public root certificate on both Macs so the browsers could verify my private sites. Portainer also speaks HTTPS on the backend. Caddy checks that second connection using a trusted copy of Portainer’s certificate and the name <code>localhost</code> on it.</p>
 <div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="08--three-names-and-two-tls-connections"><summary>08 / Three names and two TLS connections</summary>
 <p>I was getting tired of remembering port numbers. I mapped three private names in the Mac's hosts file and put Caddy on TCP 443. The browser sent a hostname, and Caddy selected a backend. I enabled access logging so those requests appeared in Loki.</p>
 <div class="wide"><table>
@@ -396,8 +278,59 @@ curl -fsS http://127.0.0.1:3100/loki/api/v1/label/container/values</code></pre>
   --resolve &quot;grafana.home.arpa:443:$CORE_IP&quot; \
   https://grafana.home.arpa/api/health</code></pre>
 <p>Grafana reported its database was OK. Kuma returned a redirect to <code>/dashboard</code>. I then opened all three names in a browser. That was when I noticed I could still go straight to the old ports.</p>
-</details>
-<details id="09--closing-the-routes-around-caddy"><summary>09 / Closing the routes around Caddy</summary>
+</details><details id="10--reaching-the-lab-from-a-second-mac"><summary>10 / Reaching the lab from a second Mac</summary>
+<p>The hosts file on the Intel Mac pointed to the VM's local address. My second Mac needed another route. I joined Core to my private Tailscale network with incoming connections initially blocked and left the VM's DNS settings alone.</p>
+<pre class="sh"><code>sudo tailscale up --shields-up --accept-dns=false
+tailscale status
+tailscale ip -4
+ip -br addr</code></pre>
+<p>Tailscale picked up the hostname <code>lab-core</code>. After adding the second Mac, I extended the backend firewall rules to <code>tailscale0</code> and allowed incoming tailnet traffic. My first connection to SSH succeeded. HTTPS got an immediate connection refused. The three blocked ports timed out.</p>
+<p>Those were useful differences. I had a working path to the VM, but Caddy was bound to the local VM address. Tailscale Serve forwarded TCP 443 to Caddy. I pointed the private hostnames on the second Mac to Core's Tailscale address and trusted the same public root certificate there. I used an Ed25519 key for SSH. Only the public key went to the VM.</p>
+<p>I could now manage the lab through a private WireGuard-based network. The next job was to make sure a <strong>different</strong> machine on my own laptop couldn't do the same thing.</p>
+</details></div><div class="eyebrow" id="firewall">03 / CORE FIREWALL</div><h2>Where the firewall stops a connection</h2>
+<p>After all three URLs worked, I tried Grafana’s old address on port 3000. It still loaded. That request skipped HTTPS and left no entry in Caddy’s access log. I had added a front door and left the old one open.</p>
+<h3>Why the order of the rules matters</h3>
+<p>Grafana uses the VM’s network directly. Uptime Kuma and Portainer publish container ports through Docker. Docker can rewrite a packet’s destination before forwarding it to a container. A rule that checks only traffic delivered to the host can miss that path.</p>
+<p>I used <strong>nftables</strong>, Linux’s packet filtering system, to check incoming packets in <code>prerouting</code>. At that point I can still see the original port the client requested.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 494" role="img" aria-label="Core applies segmentation and backend filters before destination NAT" font-family="Arial, sans-serif"><title>Core applies segmentation and backend filters before destination NAT</title><defs><marker id="rulesa5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="rulesffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="rulescdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="rules78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="494" fill="#111727" rx="12"/>
+<rect x="120.0" y="18" width="320" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="280" y="45" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Packet addressed to Core</text>
+<text x="280" y="67" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Before Docker rewrites the destination</text>
+<path d="M280 82 V122" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#rulesa5bdff)"/>
+<rect x="24" y="124" width="336" height="98" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="192" y="150" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">−115   Management ports</text>
+<text x="192" y="177" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">eth0 · other sources</text>
+<text x="192" y="202" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">TCP 22, 443 · UDP 443</text>
+<path d="M360 173 H399" fill="none" stroke="#ffa78c" stroke-width="2" marker-end="url(#rulesffa78c)"/>
+<rect x="402.0" y="141" width="134" height="64" rx="9" fill="#20293e" stroke="#ffa78c" stroke-width="1.3"/>
+<text x="469" y="168" fill="#ffa78c" text-anchor="middle" font-size="17" font-weight="700">Drop</text>
+<text x="469" y="190" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Count packet</text>
+<path d="M280 226 V266" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#rulesa5bdff)"/>
+<rect x="24" y="268" width="336" height="98" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="192" y="294" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">−110   Direct backend ports</text>
+<text x="192" y="321" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">eth0 or tailscale0</text>
+<text x="192" y="346" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">TCP 3000, 3001, 9443</text>
+<path d="M360 317 H399" fill="none" stroke="#ffa78c" stroke-width="2" marker-end="url(#rulesffa78c)"/>
+<rect x="402.0" y="285" width="134" height="64" rx="9" fill="#20293e" stroke="#ffa78c" stroke-width="1.3"/>
+<text x="469" y="312" fill="#ffa78c" text-anchor="middle" font-size="17" font-weight="700">Drop</text>
+<text x="469" y="334" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Count packet</text>
+<text x="294" y="248" fill="#c7d1e4" text-anchor="start" font-size="14" font-weight="400">continue</text>
+<path d="M280 366 V406" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#rulescdf875)"/>
+<rect x="35.0" y="408" width="490" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="435" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">−100   Destination NAT</text>
+<text x="280" y="457" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Docker may translate a published port here</text>
+</svg></div><figcaption>Lower priorities run first. “Other sources” means everything arriving on eth0 except the Mac’s approved IPv4 address. Passing both checks leaves later routing and firewall decisions in place.</figcaption></figure>
+<p>The first check protects SSH and HTTPS on the local VM network. The second blocks direct access to the web applications from both the local network and Tailscale. Caddy can still reach its backends because its requests arrive from a Docker bridge.</p>
+<figure><div class="plate"><small>ACCESS PATHS &nbsp; / &nbsp; CHOOSE A STARTING POINT</small>
+<div id="paths" role="group" aria-label="Source machine" hidden></div>
+<div aria-live="polite"><div id="route" class="flow"><div class="node">Intel Mac → Core over HTTPS</div><div class="arr">TCP 443</div><div class="end"><b>Caddy</b></div></div>
+<p id="explain">The Mac connects over the Multipass network. Direct backend ports are blocked.</p></div>
+</div><figcaption>Switch the source to compare the three paths. This is a model of the rules, so it works without a connection to the lab.</figcaption></figure>
+<h3>How I checked the rules</h3>
+<p>I kept an SSH session open and scheduled a rollback before applying each new table. On the host Mac, ports 22 and 443 stayed reachable. Direct connections to 3000, 3001 and 9443 timed out. The matching packet counters rose, which told me the firewall had actually seen the attempts.</p>
+<p>On Security, SSH and HTTPS to Core timed out over both IPv4 and IPv6. I repeated those tests after reboot. Two systemd services reload the rules at startup, so I can inspect my own tables without replacing Docker’s rules.</p>
+<p class="hint"><a href="https://github.com/mansahaj/macbook-homelab/blob/main/core/security/firewall/segmentation.nft.in">Management rules</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/core/security/firewall/homelab.nft">Backend rules</a></p>
+<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="09--closing-the-routes-around-caddy"><summary>09 / Closing the routes around Caddy</summary>
 <p>I could type the original Grafana address into a browser and skip Caddy's TLS and access log. Portainer still had its own TLS, but direct requests skipped the proxy just as easily.</p>
 <p><strong>Core · trace which process owns each listener</strong></p>
 <pre class="sh"><code>sudo ss -lntup
@@ -462,26 +395,7 @@ sudo ufw status verbose</code></pre>
   nc -G 3 -zv &quot;$CORE_IP&quot; &quot;$port&quot;
 done</code></pre>
 <p>The drop counters increased on all three rules. I could still open the HTTPS sites. I cancelled the timer, installed the file under <code>/etc/homelab</code> and used a systemd oneshot service to validate and load it at boot. After reboot I repeated the checks. The service showed <code>active (exited)</code> because the command had finished and the kernel was enforcing the rules.</p>
-</details>
-<details id="10--reaching-the-lab-from-a-second-mac"><summary>10 / Reaching the lab from a second Mac</summary>
-<p>The hosts file on the Intel Mac pointed to the VM's local address. My second Mac needed another route. I joined Core to my private Tailscale network with incoming connections initially blocked and left the VM's DNS settings alone.</p>
-<pre class="sh"><code>sudo tailscale up --shields-up --accept-dns=false
-tailscale status
-tailscale ip -4
-ip -br addr</code></pre>
-<p>Tailscale picked up the hostname <code>lab-core</code>. After adding the second Mac, I extended the backend firewall rules to <code>tailscale0</code> and allowed incoming tailnet traffic. My first connection to SSH succeeded. HTTPS got an immediate connection refused. The three blocked ports timed out.</p>
-<p>Those were useful differences. I had a working path to the VM, but Caddy was bound to the local VM address. Tailscale Serve forwarded TCP 443 to Caddy. I pointed the private hostnames on the second Mac to Core's Tailscale address and trusted the same public root certificate there. I used an Ed25519 key for SSH. Only the public key went to the VM.</p>
-<p>I could now manage the lab through a private WireGuard-based network. The next job was to make sure a <strong>different</strong> machine on my own laptop couldn't do the same thing.</p>
-</details>
-</div><div class="eyebrow" id="isolation">04 / NETWORK ISOLATION</div><h2>The two VMs could still talk</h2>
-<p>When I first created Security, it could reach Core’s SSH and HTTPS ports. Both guests were on the same subnet. I restricted those ports on Core’s local interface to the Mac’s verified IPv4 source and repeated the checks over IPv4 and IPv6. All four attempts from Security timed out.</p>
-<figure><div class="plate"><small>LAB-SECURITY &nbsp; / &nbsp; EXPERIMENT MODE</small>
-<div class="pair flow"><div><div class="node"><b>VM process</b>Ubuntu originates traffic</div><div class="arr">output chain</div><div class="node"><b>Default drop</b>Allow DNS to selected resolvers, time sync, DHCP, local traffic, IPv6 discovery and replies</div></div>
-<div><div class="node"><b>Bridge container</b>Traffic routed by Ubuntu</div><div class="arr">forward chain</div><div class="node"><b>Default drop</b>Block forwarding even if a container gets a default route on Docker’s standard bridge</div></div></div></div>
-<figcaption>These are separate paths through nftables. The research bridge adds another limit by giving containers only a route to their own subnet.</figcaption></figure>
-<p>In experiment mode, DNS worked and a web request timed out. I checked the firewall counters too. A container on the default bridge produced five dropped packets. On <code>research-net</code>, the test client could still fetch a page from its neighbour.</p>
-<p>I stop the workloads before switching to maintenance mode for updates. On boot, Docker waits for the egress policy. I still check the live rules because a successful startup can’t tell me whether someone removed them later.</p>
-<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="11--a-second-vm-is-still-a-neighbour"><summary>11 / A second VM is still a neighbour</summary>
+</details><details id="11--a-second-vm-is-still-a-neighbour"><summary>11 / A second VM is still a neighbour</summary>
 <p><strong>Mac · create the research VM</strong></p>
 <pre class="sh"><code>multipass launch 24.04 --name lab-security --cpus 2 --memory 3G --disk 30G
 multipass shell lab-security</code></pre>
@@ -498,8 +412,255 @@ sudo ss -lntup</code></pre>
 <p>I added a second table on Core. It runs at priority −115. On <code>eth0</code> I exempted the IPv4 source I had verified for the Mac's Multipass connection, then dropped other incoming connections to local TCP 22, TCP 443 and UDP 443. The earlier backend rules still applied. I didn't apply this management exception to the whole subnet.</p>
 <p>My first rollback timer actually fired while I was working. The table disappeared, so I checked <code>journalctl -u segmentation-rollback.service</code>. It showed a successful delete. I reapplied the rules with a new timer, verified access from the Mac and checked the counters before cancelling it.</p>
 <p>After reboot, all four TCP checks from Security to Core timed out across ports 22 and 443 over IPv4 and IPv6. Those results cover the management ports I tested. Other traffic needs its own policy.</p>
-</details>
-<details id="12--restricting-outbound-traffic-without-breaking-the-vm"><summary>12 / Restricting outbound traffic without breaking the VM</summary>
+</details></div><div class="eyebrow" id="signals">04 / PROMETHEUS AND GRAFANA</div><h2>What the machine is doing</h2>
+<p>Uptime Kuma checks whether a service answers. I verified that by stopping Portainer and watching the monitor change state. When a service is still reachable but feels slow, I use Grafana to compare the VM’s resource use with individual containers.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 350" role="img" aria-label="VM and container metrics collected by Prometheus and queried by Grafana" font-family="Arial, sans-serif"><title>VM and container metrics collected by Prometheus and queried by Grafana</title><defs><marker id="metricsa5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="metricsffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="metricscdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="metrics78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="350" fill="#111727" rx="12"/>
+<rect x="23.0" y="18" width="242" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="144" y="45" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Node Exporter</text>
+<text x="144" y="67" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">VM · 127.0.0.1:9100</text>
+<rect x="295.0" y="18" width="242" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="416" y="45" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">cAdvisor</text>
+<text x="416" y="67" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Containers · :8080</text>
+<path d="M144 82 V138" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#metricsa5bdff)"/>
+<path d="M416 82 V138" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#metricsa5bdff)"/>
+<text x="280" y="117" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">15-second samples</text>
+<rect x="23.0" y="140" width="514" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="280" y="167" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Prometheus · :9090</text>
+<text x="280" y="189" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Stores labelled samples and scrapes its own metrics</text>
+<path d="M280 204 V264" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#metricscdf875)"/>
+<text x="295" y="239" fill="#cdf875" text-anchor="start" font-size="15" font-weight="400">PromQL result</text>
+<rect x="139.0" y="266" width="282" height="64" rx="9" fill="#20293e" stroke="#78e2db" stroke-width="1.3"/>
+<text x="280" y="293" fill="#78e2db" text-anchor="middle" font-size="17" font-weight="700">Grafana</text>
+<text x="280" y="315" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">VM and container panels</text>
+</svg></div><figcaption>Arrows follow the data. Prometheus initiates the scrapes. Grafana asks Prometheus for the series needed by each panel.</figcaption></figure>
+<p><strong>Node Exporter</strong> runs as an Ubuntu service. It reads CPU, disk, memory and network statistics for Core. <strong>cAdvisor</strong> reads Linux control groups, which track resource use by groups of processes. That lets me break a VM-wide spike down by container.</p>
+<p>I learned the difference when cAdvisor reported healthy but returned only <code>id="/"</code>, the root group. Once I mounted the containerd socket, Prometheus returned five named memory series. That matched the five containers I had running at the time.</p>
+<h3>Reading a panel</h3>
+<p>Prometheus stores each measurement with a timestamp and labels. This PromQL query groups the memory readings by container name. Dividing by 1,048,576 converts bytes to MiB.</p>
+<pre><code>sum by (name) (
+  container_memory_working_set_bytes{
+    job="cadvisor", name!=""
+  }
+) / 1048576</code></pre>
+<figure><a href="grafana.png"><img src="grafana.png" loading="lazy" alt="Grafana Homelab dashboard with CPU, network, memory, uptime and disk panels"></a><figcaption>I start with the Homelab dashboard to find the time window, then switch to the <a href="https://github.com/mansahaj/macbook-homelab/blob/main/dashboards/Docker-Container-Monitoring.json">container dashboard</a> to narrow it down.</figcaption></figure>
+<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="05--building-the-first-grafana-dashboard"><summary>05 / Building the first Grafana dashboard</summary>
+<p>Kuma could tell me that a service was reachable. I wanted to know what the machine was doing in the minutes before a failure. I installed Node Exporter as a systemd service in Ubuntu. It reports the VM's CPU, memory, disk and network activity. It can't see the entire Mac.</p>
+<p>I used a systemd drop-in to bind the exporter to loopback. The empty first <code>ExecStart</code> resets the command inherited from the packaged unit before I supply its replacement.</p>
+<pre class="ini"><code>[Service]
+ExecStart=
+ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=127.0.0.1:9100</code></pre>
+<p>Prometheus collects those readings. Grafana queries Prometheus and draws the panels. I ran those two containers with host networking on Core, so <code>127.0.0.1</code> referred to Ubuntu's network namespace. In a normal bridge container the same address would refer to the container itself. That one detail explains why a URL can work in a terminal and fail in a Grafana data source.</p>
+<p><strong>Core · final Prometheus scrape configuration</strong>, including the container collector I added next.</p>
+<pre class="yaml"><code>global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: lab-core
+    static_configs:
+      - targets: [&quot;127.0.0.1:9100&quot;]
+  - job_name: cadvisor
+    static_configs:
+      - targets: [&quot;127.0.0.1:8080&quot;]
+  - job_name: prometheus
+    static_configs:
+      - targets: [&quot;127.0.0.1:9090&quot;]</code></pre>
+<p>I mounted the file into Prometheus, kept its time series in a volume and passed Grafana its initial admin password through a local secret file. I checked the mounted configuration before asking Prometheus to reread it.</p>
+<pre class="sh"><code>sudo docker exec prometheus promtool check config /etc/prometheus/prometheus.yml &amp;&amp;
+  sudo docker kill --signal=SIGHUP prometheus
+curl -fsS http://127.0.0.1:9090/-/ready
+curl -fsS http://127.0.0.1:9090/api/v1/targets | python3 -m json.tool</code></pre>
+<p>The word <code>kill</code> looked alarming. Here it sends the reload signal, SIGHUP. I initially saw only two results for <code>up</code>. When I checked the targets again, all three jobs reported healthy. A successful configuration check only tells me the file parses. I still have to wait for a scrape.</p>
+
+
+<p><strong>Grafana · CPU utilization in PromQL</strong></p>
+<pre class="promql"><code>100 * (1 - avg(rate(node_cpu_seconds_total{job=&quot;lab-core&quot;,mode=&quot;idle&quot;}[2m])))</code></pre>
+<p>The exporter counts seconds each virtual CPU spends idle. I take the rate over two minutes, average across CPUs and subtract the idle fraction from one. Multiplying by 100 gives the busy percentage. The two-minute window smooths short bursts even though Prometheus samples every 15 seconds.</p>
+</details><details id="06--a-healthy-container-with-the-wrong-answer"><summary>06 / A healthy container with the wrong answer</summary>
+<p>I added cAdvisor to break resource use down by container. Docker reported it healthy. Its metrics endpoint responded. The memory output looked like this.</p>
+<pre class="text"><code>container_memory_working_set_bytes{id=&quot;/&quot;} 1.515241472e+09</code></pre>
+<p>The slash was the clue. I was looking at the root control group. If I wanted to know whether Grafana or Prometheus was using more memory, that one number was useless.</p>
+<p><strong>Core · inspect the collector directly</strong></p>
+<pre class="sh"><code>sudo docker logs cadvisor --tail 30
+curl -fsS http://127.0.0.1:8080/metrics | grep &quot;^container_memory_working_set_bytes&quot;
+sudo docker stats --no-stream</code></pre>
+<p>I checked the startup logs and the collector's mounts. On my installation, cAdvisor needed access to the containerd socket at <code>/run/containerd/containerd.sock</code>. After fixing the mount I checked the number of named series in Prometheus.</p>
+<pre class="promql"><code>count(container_memory_working_set_bytes{job=&quot;cadvisor&quot;,name!=&quot;&quot;})</code></pre>
+<p>I got <strong>five</strong>. That matched the five running containers at that stage. By the end Core ran eight. I checked the labels against <code>docker stats --no-stream</code> rather than treating five as a permanent target.</p>
+<p>A runtime socket is a sensitive interface. I kept the collector with the management services. The research containers have no Docker or containerd socket mounts.</p>
+</details><details id="04--the-40-seconds-i-spent-waiting-for-a-red-light"><summary>04 / The 40 seconds I spent waiting for a red light</summary>
+<p>My second container was Uptime Kuma. I pointed a monitor at Portainer, waited for a successful check, then deliberately stopped Portainer. I wanted to know whether the dashboard would notice and whether I could still manage Docker without the web interface.</p>
+<p><strong>Core · controlled outage</strong></p>
+<pre class="sh"><code>date -u
+sudo docker stop portainer
+# After observing the failed check in Kuma
+sudo docker start portainer
+sudo docker ps</code></pre>
+<p>The shell printed 07:13:53 UTC. Kuma displayed local time, so I had to put both clocks in the same time zone before subtracting them.</p>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Event</th>
+<th>Local time</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Issued the stop command</td>
+<td>23:13:53</td>
+</tr>
+<tr class="even">
+<td>Kuma recorded the failed check</td>
+<td>23:14:33</td>
+</tr>
+<tr class="odd">
+<td>Kuma recorded recovery</td>
+<td>23:15:03</td>
+</tr>
+</tbody>
+</table></div>
+
+
+<p>It took roughly <strong>40 seconds to detect the outage</strong> in that run. The two Kuma events are 30 seconds apart. Those numbers answer different questions. I didn't record the exact time I started the container again, so I can't infer how long recovery took.</p>
+<p>Kuma stayed up because Docker was still running both services independently. A TCP check tells me that something accepts connections on a port. For Grafana, I also checked <code>/api/health</code> so I could see what the application said about its database.</p>
+</details></div><div class="eyebrow" id="logs">05 / ALLOY AND LOKI</div><h2>How a log line gets to Grafana</h2>
+<p>My first approach to debugging was to open a terminal and run <code>docker logs</code> for each service. Once a browser request went through Caddy and then Grafana, I had two places to look for one problem. I wanted both accounts of the request on the same clock.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 544" role="img" aria-label="Docker log discovery, filtering and delivery through Alloy to Loki and Grafana" font-family="Arial, sans-serif"><title>Docker log discovery, filtering and delivery through Alloy to Loki and Grafana</title><defs><marker id="logginga5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="loggingffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="loggingcdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="logging78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="544" fill="#111727" rx="12"/>
+<rect x="22.0" y="18" width="244" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="144" y="45" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Caddy</text>
+<text x="144" y="67" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">JSON access records</text>
+<rect x="294.0" y="18" width="244" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="416" y="45" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Four other services</text>
+<text x="416" y="67" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Application logs</text>
+<path d="M144 82 V120" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#logginga5bdff)"/>
+<path d="M416 82 V120" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#logginga5bdff)"/>
+<rect x="23.0" y="122" width="514" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="280" y="149" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Docker Engine</text>
+<text x="280" y="171" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Exposes container metadata and log output</text>
+<path d="M280 186 V224" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#logginga5bdff)"/>
+<rect x="23" y="226" width="514" height="132" rx="9" fill="#152c38" stroke="#78e2db" stroke-width="1.3"/>
+<text x="280" y="255" fill="#78e2db" text-anchor="middle" font-size="19" font-weight="700">Grafana Alloy</text>
+<text x="112" y="299" fill="white" text-anchor="middle" font-size="17" font-weight="700">Discover</text>
+<text x="112" y="326" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Every 15 s</text>
+<text x="280" y="299" fill="white" text-anchor="middle" font-size="17" font-weight="700">Relabel</text>
+<text x="280" y="326" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Keep five names</text>
+<text x="448" y="299" fill="white" text-anchor="middle" font-size="17" font-weight="700">Read</text>
+<text x="448" y="326" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Tail new lines</text>
+<path d="M160 294 H214" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#logging78e2db)"/>
+<path d="M345 294 H393" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#logging78e2db)"/>
+<path d="M144 358 V418" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#logging78e2db)"/>
+<text x="158" y="394" fill="#78e2db" text-anchor="start" font-size="15" font-weight="400">Push to loki:3100</text>
+<rect x="22.0" y="420" width="244" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="144" y="447" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Loki</text>
+<text x="144" y="469" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Index + log chunks</text>
+<rect x="294.0" y="420" width="244" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="416" y="447" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Grafana</text>
+<text x="416" y="469" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Explore and dashboards</text>
+<path d="M416 484 V522 H144 V486" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#logginga5bdff)"/>
+<text x="280" y="513" fill="#a5bdff" text-anchor="middle" font-size="15" font-weight="700">Query with LogQL</text>
+</svg></div><figcaption>Alloy writes over the logging stack’s Docker network. Grafana reads the same Loki instance through Core’s loopback address, 127.0.0.1:3100.</figcaption></figure>
+<h3>What Alloy collects</h3>
+<p>Every 15 seconds, Alloy asks Docker which containers exist. A filter keeps Grafana, Prometheus, cAdvisor, Uptime Kuma and Caddy. Alloy follows their log output as new lines arrive. The 15 seconds controls discovery of containers, so each line doesn’t have to wait for the next discovery cycle.</p>
+<p>Docker calls one of those containers <code>/grafana</code>. An Alloy relabel rule removes the slash and adds <code>container="grafana"</code>. I also attach <code>host="lab-core"</code> and <code>job="docker"</code>. Those labels tell me where the line came from even after it leaves Docker.</p>
+<h3>How Loki makes those logs searchable</h3>
+<p>Loki groups lines with the same labels into a stream. It indexes the labels and stores the log content in compressed chunks. In this build, both live on disk in a Docker volume. I leave details such as requested URLs in the log body. A separate stream for every unique URL would make the index grow quickly.</p>
+<p>Alloy sends batches to <code>http://loki:3100</code> using Docker’s service discovery. Grafana uses host networking, so it queries <code>127.0.0.1:3100</code> instead. Both routes lead to the same Loki container. I don’t have to publish its API on the LAN.</p>
+<h3>Following a failed web request</h3>
+<p>If a dashboard fails to load, I can start in Grafana Explore with this LogQL query. It selects Caddy’s access logs, parses each JSON line and keeps responses with a 5xx status.</p>
+<pre><code>{job="docker", host="lab-core", container="caddy"}
+  |= "http.log.access"
+  | json code="status"
+  | __error__=""
+  | code=~"5.."</code></pre>
+<p>Then I check Grafana’s own logs in the same time window.</p>
+<pre><code>{job="docker", container="grafana"} |~ "(?i)error|failed"</code></pre>
+<p>A 502 at Caddy tells me to check the connection to its backend. An application error at the same time gives me another lead. If a firewall rule dropped the packet before Caddy, neither query will show the attempt. That’s when I check the nftables counters.</p>
+<p>The <a href="https://github.com/mansahaj/macbook-homelab/blob/main/dashboards/Security-Centralized-Logging.json">logging dashboard</a> covers the four application streams. The <a href="https://github.com/mansahaj/macbook-homelab/blob/main/dashboards/Security-HTTP-Traffic.json">HTTP dashboard</a> uses Caddy’s fifth stream to show request rates and response codes.</p>
+<p class="hint"><a href="https://github.com/mansahaj/macbook-homelab/blob/main/core/monitoring/logging/config.alloy">Alloy pipeline</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/core/monitoring/logging/loki-config.yaml">Loki storage configuration</a></p>
+<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="07--putting-logs-next-to-the-graphs"><summary>07 / Putting logs next to the graphs</summary>
+<p>A graph told me when to look. I still had to open a terminal and check each container's logs to find out what happened. I added Grafana Alloy to collect selected Docker logs and Loki to store them. The two shared a Compose network. Alloy could use the service name <code>loki</code> on that network. Grafana, on the host network, reached the same API on loopback.</p>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Signal</th>
+<th>Collector</th>
+<th>Storage</th>
+<th>Query in Grafana</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VM metrics</td>
+<td>Node Exporter</td>
+<td>Prometheus</td>
+<td>PromQL</td>
+</tr>
+<tr class="even">
+<td>Container metrics</td>
+<td>cAdvisor</td>
+<td>Prometheus</td>
+<td>PromQL</td>
+</tr>
+<tr class="odd">
+<td>Selected Docker logs</td>
+<td>Alloy</td>
+<td>Loki</td>
+<td>LogQL</td>
+</tr>
+<tr class="even">
+<td>Decoy logs</td>
+<td>Manual export and Python</td>
+<td>Loki</td>
+<td>LogQL</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Core · Alloy selection rule</strong>. Docker discovery returns names with a leading slash. I filtered those names before turning them into a searchable <code>container</code> label.</p>
+<pre class="text"><code>rule {
+  source_labels = [&quot;__meta_docker_container_name&quot;]
+  regex = &quot;/(grafana|prometheus|cadvisor|uptime-kuma|caddy)&quot;
+  action = &quot;keep&quot;
+}
+rule {
+  source_labels = [&quot;__meta_docker_container_name&quot;]
+  regex = &quot;/(.*)&quot;
+  target_label = &quot;container&quot;
+}</code></pre>
+<p>The first time I asked Loki whether it was ready I got HTTP 503. The body said the ingester was waiting for 15 seconds after becoming ready. Using <code>curl -i</code> let me read that explanation. I saw a similar delay after a VM reboot, so I checked again before changing anything.</p>
+<pre class="sh"><code>curl -i http://127.0.0.1:3100/ready
+sudo docker logs alloy --tail 20
+curl -fsS http://127.0.0.1:3100/loki/api/v1/label/container/values</code></pre>
+<p>Once I added the web proxy, Loki returned five container names. That made sense even with eight containers running. The list represented the streams I'd selected. In Grafana Explore I could narrow the time range around a spike and use <code>{job="docker",container="grafana"} |= "error"</code> to look for matching lines.</p>
+</details></div><div class="eyebrow" id="isolation">06 / RESEARCH NETWORK</div><h2>What the second VM can reach</h2>
+<p>Core controls who can reach it. Security also controls what can leave. I wanted both protections so a change to one VM wouldn’t silently remove the other VM’s rules.</p>
+<figure><small class="scrolltip">Swipe across the diagram to see both sides.</small><div class="drawing" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 356" role="img" aria-label="Security filters traffic created on the VM separately from routed container traffic" font-family="Arial, sans-serif"><title>Security filters traffic created on the VM separately from routed container traffic</title><defs><marker id="securea5bdff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a5bdff"/></marker><marker id="secureffa78c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#ffa78c"/></marker><marker id="securecdf875" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#cdf875"/></marker><marker id="secure78e2db" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#78e2db"/></marker></defs><rect width="560" height="356" fill="#111727" rx="12"/>
+<rect x="23.0" y="20" width="242" height="64" rx="9" fill="#20293e" stroke="#78e2db" stroke-width="1.3"/>
+<text x="144" y="47" fill="#78e2db" text-anchor="middle" font-size="17" font-weight="700">Ubuntu process</text>
+<text x="144" y="69" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Locally generated</text>
+<rect x="295.0" y="20" width="242" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="416" y="47" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">Routed container</text>
+<text x="416" y="69" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Crosses the VM</text>
+<path d="M144 84 V130" fill="none" stroke="#78e2db" stroke-width="2" marker-end="url(#secure78e2db)"/>
+<path d="M416 84 V130" fill="none" stroke="#a5bdff" stroke-width="2" marker-end="url(#securea5bdff)"/>
+<rect x="23.0" y="132" width="242" height="64" rx="9" fill="#20293e" stroke="#78e2db" stroke-width="1.3"/>
+<text x="144" y="159" fill="#78e2db" text-anchor="middle" font-size="17" font-weight="700">OUTPUT</text>
+<text x="144" y="181" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Check exceptions</text>
+<rect x="295.0" y="132" width="242" height="64" rx="9" fill="#20293e" stroke="#a5bdff" stroke-width="1.3"/>
+<text x="416" y="159" fill="#a5bdff" text-anchor="middle" font-size="17" font-weight="700">FORWARD</text>
+<text x="416" y="181" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">No exceptions</text>
+<path d="M144 196 V224 H100 V269" fill="none" stroke="#cdf875" stroke-width="2" marker-end="url(#securecdf875)"/>
+<path d="M144 196 V224 H280 V269" fill="none" stroke="#ffa78c" stroke-width="2" marker-end="url(#secureffa78c)"/>
+<path d="M416 196 V269" fill="none" stroke="#ffa78c" stroke-width="2" marker-end="url(#secureffa78c)"/>
+<rect x="16.0" y="271" width="168" height="64" rx="9" fill="#20293e" stroke="#cdf875" stroke-width="1.3"/>
+<text x="100" y="298" fill="#cdf875" text-anchor="middle" font-size="17" font-weight="700">Allow</text>
+<text x="100" y="320" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">Match</text>
+<rect x="207.0" y="271" width="326" height="64" rx="9" fill="#20293e" stroke="#ffa78c" stroke-width="1.3"/>
+<text x="370" y="298" fill="#ffa78c" text-anchor="middle" font-size="17" font-weight="700">Count and drop</text>
+<text x="370" y="320" fill="#c7d1e4" text-anchor="middle" font-size="15" font-weight="400">All remaining packets</text>
+</svg></div><figcaption>The forward rule covers packets routed through the VM. Two containers on the same private bridge can still exchange local traffic.</figcaption></figure>
+<p>In <strong>experiment mode</strong>, Security allows loopback, replies to established incoming connections, DHCP, IPv6 neighbour discovery, DNS to selected resolvers and time sync to a specific server. A DNS lookup still works while an ordinary outbound HTTPS request times out. This VM still has limited network access.</p>
+<p>Docker starts after the firewall service. I created <code>research-net</code> as an internal bridge with no default gateway. I can transfer an image through macOS and load it locally. For updates I stop the workloads before switching to <strong>maintenance mode</strong>, which removes the egress table.</p>
+<h3 id="trace">A small test of that boundary</h3>
+<p>I ran a private HTTP honeypot serving fictional company documents. A disposable client on the same bridge could fetch a file without any published host port. I copied the resulting logs through the Mac and imported them into Loki. That’s a separate, manual path from the live Alloy collection on Core.</p>
+<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="12--restricting-outbound-traffic-without-breaking-the-vm"><summary>12 / Restricting outbound traffic without breaking the VM</summary>
 <p>I wanted Security to start in a restricted mode and still be able to install updates during maintenance. Before changing anything I checked which DNS and time servers Ubuntu actually used. My first normal HTTPS request to example.com returned HTTP 200.</p>
 <p>I wrote a Bash command called <code>lab-mode</code> to manage a dedicated <code>inet lab_egress</code> table. Its two chains cover different paths.</p>
 <div class="wide"><table>
@@ -539,8 +700,7 @@ sudo nft list chain inet lab_egress forward
 sudo systemctl show docker -p Requires -p After --no-pager</code></pre>
 <p>In experiment mode DNS answered in about 10 ms and HTTPS timed out after five seconds. The output drop counter rose. In maintenance mode the same URL returned 200 again. Maintenance removes the table, so I stop research workloads before using it. DNS and time traffic still leave the VM during experiments. I wouldn't describe the machine as air-gapped.</p>
 <p>I enabled <code>lab-egress.service</code> at boot. A Docker systemd drop-in set both <code>Requires=lab-egress.service</code> and <code>After=lab-egress.service</code>. One creates the dependency, the other sets startup order. The dependency can't detect someone removing a live table later. That's why I check the actual rules before a run.</p>
-</details>
-<details id="13--testing-the-container-boundary"><summary>13 / Testing the container boundary</summary>
+</details><details id="13--testing-the-container-boundary"><summary>13 / Testing the container boundary</summary>
 <p>I still needed a small web server and a client. I pulled BusyBox 1.37 on Core, saved the image as a tar archive, transferred it through the Mac with Multipass and loaded it on Security. That let me leave the outbound restrictions in place.</p>
 <p><strong>Mac · move the image between VMs</strong></p>
 <pre class="sh"><code>multipass exec lab-core -- sudo docker pull busybox:1.37
@@ -584,21 +744,7 @@ sudo docker network inspect research-net</code></pre>
 </table></div>
 <p>A timeout alone would have been weak evidence. The default-bridge test used a documentation address with no expectation of a real reply. The increase from zero to five in the firewall counter was the useful observation.</p>
 <p>I also tried writing to the test client's root filesystem. It failed with <code>Read-only file system</code>. A write to its temporary <code>/tmp</code> mount worked. The process ran as UID 65534 with zero effective capabilities, <code>NoNewPrivs: 1</code> and <code>Seccomp: 2</code>. I checked the runtime state because it's possible to put the right lines in a Compose file and still have yesterday's container running.</p>
-</details>
-</div><div class="eyebrow" id="trace">05 / INSIDE THE HONEYPOT</div><h2>One document, two log entries</h2>
-<p>I made up a company called Northstar Operations and gave it a handbook, an IT policy and an equipment inventory. The inventory even had a printer waiting for maintenance. I wanted a request I could recognize at every step.</p>
-<figure><div class="plate flow"><small>TRACE &nbsp; / &nbsp; GET /documents/inventory.txt</small>
-<div class="node"><b>Disposable client → BusyBox httpd</b>Private bridge · port 8080 · no host port</div>
-<div class="arr">Docker captures two lines</div>
-<div class="pair"><div class="node"><em>event_type = url</em><b>inventory.txt</b></div><div class="node"><em>event_type = response</em><b>200 OK</b></div></div>
-<div class="join"></div><div class="end"><b>One file copied through the Mac</b>Security → macOS → Core</div>
-<div class="arr">Python parses both lines on Core</div><div class="node"><b>Loki → Grafana</b>1 request · 1 source IP · 1 successful response</div></div>
-<figcaption>The decoy has no direct connection to Loki. I move a batch manually, so the dashboard shows the event time even if I import the file much later.</figcaption></figure>
-<p>Counting every line would double the request total. The Security Operations dashboard counts only URL events, then uses the response events for a separate breakdown. The source IP belongs to a temporary container and can be reused.</p>
-<p><strong>Try the count locally.</strong> From a <a href="https://github.com/mansahaj/macbook-homelab">checkout of the repo</a>, run the sample with Python 3. It prints the two records and reports <code>Requests: 1</code>. You can do this without either VM.</p>
-<pre><code>python3 requests.py &lt; sample.log</code></pre>
-<p class="hint"><a href="https://github.com/mansahaj/macbook-homelab/blob/main/host/collect.sh">Transfer script</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/core/security/telemetry/ingest.py">Loki importer</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/security-operations.json">Security Operations dashboard</a></p>
-<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="14--the-company-with-no-employees"><summary>14 / The company with no employees</summary>
+</details><details id="14--the-company-with-no-employees"><summary>14 / The company with no employees</summary>
 <p>I made up a company called Northstar Operations. Its document centre had an employee handbook, an IT policy and an inventory listing a printer that needed maintenance. The files were deliberately synthetic. I wanted a known request with a known answer before trying anything more complex.</p>
 <p><strong>Security · the decoy's Compose file</strong></p>
 <pre class="yaml"><code>services:
@@ -637,8 +783,7 @@ sudo docker run --rm --network research-net --cap-drop ALL \
   wget -T 5 -qO- http://http-honeypot:8080/documents/inventory.txt
 sudo docker logs --timestamps http-honeypot</code></pre>
 <p>Docker printed no published ports. The disposable client still read the inventory. The server used about 3.4 MiB of its 64 MiB limit in that snapshot. That was one small request, so I still don't know how it will behave under sustained load.</p>
-</details>
-<details id="15--how-one-request-became-two-lines"><summary>15 / How one request became two lines</summary>
+</details><details id="15--how-one-request-became-two-lines"><summary>15 / How one request became two lines</summary>
 <p>BusyBox wrote a line for the requested URL and another for the response. Here is the same pair with a documentation address substituted for the source.</p>
 <pre class="text"><code>2026-12-25T09:42:28.319689931Z [::ffff:192.0.2.10]:56226: url:/documents/inventory.txt
 2026-12-25T09:42:28.319720473Z [::ffff:192.0.2.10]:56226: response:200</code></pre>
@@ -651,10 +796,15 @@ sudo docker logs --timestamps http-honeypot</code></pre>
   | json | __error__=&quot;&quot; | event_type=&quot;url&quot; [$__range]
 ))</code></pre>
 <p>The labels select the service. The JSON stage exposes the fields. I discard parse errors and count URL events across the selected time range. Response records feed a separate status breakdown. A source address can be reused by multiple containers, so I wouldn't treat the number of addresses as a count of people or agents.</p>
-</details>
-</div><div class="eyebrow" id="recovery">06 / RECOVERY AND LIMITS</div><h2>What came back after a reboot?</h2>
-<p>On one reboot, seven of Core’s eight containers came back. Prometheus had exited cleanly. I never pinned down why it stayed stopped, so my restart check now includes stopped containers, application readiness and the list of scrape targets.</p>
-<p>Five Multipass snapshots let me return to earlier stages. They all live on that same SSD. I still need to test an off-device restore of the named volumes, especially Grafana’s database and Caddy’s private certificate authority.</p>
+</details></div><div class="eyebrow" id="recovery">07 / STORAGE AND RECOVERY</div><h2>What survives a restart</h2>
+<p>I keep files I edit, like the Caddyfile and Alloy configuration, in the project directories and mount them into containers. Docker volumes hold the state the services write themselves. Recreating Grafana from Compose gives me a running application. Its volume brings back my dashboards and settings.</p>
+<p>On one reboot, seven of Core’s eight containers returned. Prometheus had exited cleanly. I never pinned down why it stayed stopped, so I now check stopped containers, the actual firewall tables and the readiness of both databases.</p>
+<pre><code>sudo docker ps -a
+sudo nft list table inet segmentation
+sudo nft list table inet homelab
+curl -i http://127.0.0.1:9090/-/ready
+curl -i http://127.0.0.1:3100/ready</code></pre>
+<p>I have five Multipass snapshots across the two VMs. They help me undo a configuration change, but they live on the same SSD as the lab. An off-device restore test is still on my list. And if the Mac goes to sleep, the monitor goes to sleep with it.</p>
 <div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="16--what-survived-a-reboot"><summary>16 / What survived a reboot?</summary>
 <p>I took snapshots at points where I had a working configuration to return to. Core has <code>monitoring-baseline</code>, <code>pre-hardening</code> and <code>hardened-baseline</code>. Security has <code>egress-configured</code> and <code>security-baseline</code>. I resized Security before taking that last baseline. The guest reported four CPUs, 5.8 GiB of usable RAM and about 55 GiB of available disk.</p>
 <p><strong>Mac · how I took the final research snapshot</strong>. I stopped the VM first, which disconnects its shell. Snapshot names must be unique on that instance.</p>
@@ -672,18 +822,11 @@ multipass exec lab-security -- sudo docker network ls
 multipass exec lab-security -- systemctl --failed --no-pager</code></pre>
 <p>Once, after a restart, Prometheus was missing from <code>docker ps</code>. The <code>-a</code> option showed it had exited with code zero. Its logs showed a clean shutdown. I started it again and checked all three targets. I never established why it stayed stopped that time. A later reboot brought all eight management containers back. The decoy deliberately uses <code>restart: "no"</code> so it stays off until I start a run.</p>
 <p>I counted eight named Docker volumes. Caddy has two. Portainer, Kuma, Prometheus, Grafana, Alloy and Loki each have one. The Compose files alone wouldn't recover the dashboards, history or private certificate authority. All five snapshots live on the same SSD. Encrypted off-device backups and a restore test are still on my list, along with email alerts.</p>
-</details>
-</div>
-<h3>What I can measure today</h3>
-<p>I can tell which document my test client requested and how the server answered. I can’t yet say how quickly an observer noticed. For that I need a second timestamp at ingestion and a way to recognize a batch I’ve already imported.</p>
-<p>Next I want to give an AI agent the same task in two document collections. I’ll swap one ordinary document for a decoy and keep the file count fixed. Otherwise, a slower run might just mean I gave it more reading.</p>
-<div class="notes"><small>BUILD NOTES &amp; COMMANDS</small><details id="17--what-i-can-measure-now"><summary>17 / What I can measure now</summary>
+</details><details id="17--what-i-can-measure-now"><summary>17 / What I can measure now</summary>
 <p>I started by wondering how much storage I'd need. The harder question turned out to be what a number on a dashboard actually counted. A healthy collector gave me one VM-wide number. One document request gave me two records. And the first time I measured an outage I had to reconcile two clocks.</p>
 <p>I can now follow a known request through the lab. The transfer is manual. If I import a batch twice, I can count it twice. Before measuring detection latency, I need duplicate handling and a second timestamp for when an event becomes visible to the observer.</p>
 <p>For the next experiment I want to compare an AI agent working through ordinary documents with the same task in a collection that includes a decoy. I'll keep the document count fixed. Otherwise, a slower run might just mean I gave it more reading.</p>
-</details>
-</div>
-<p><a href="https://github.com/mansahaj/macbook-homelab#readme">Build the lab</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/OPERATIONS.md">Operations and recovery</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/BUILD.md">Full technical journal</a></p>
+</details></div><p><a href="https://github.com/mansahaj/macbook-homelab#readme">Build the lab</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/OPERATIONS.md">Operations and recovery</a> · <a href="https://github.com/mansahaj/macbook-homelab/blob/main/BUILD.md">Full technical journal</a></p>
 <h3 id="technical-references">Technical references</h3>
 <p><a href="https://documentation.ubuntu.com/multipass/">Multipass</a> · <a href="https://docs.docker.com/engine/network/port-publishing/">Docker port publishing</a> · <a href="https://docs.docker.com/engine/security/">Docker daemon access</a> · <a href="https://caddyserver.com/docs/caddyfile/directives/reverse_proxy">Caddy upstream TLS</a> · <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">Prometheus queries</a> · <a href="https://grafana.com/docs/loki/latest/query/">LogQL</a></p>
 </main><a href="#contents" id="jump">↑ Contents</a><footer><a href="#top">Back to top ↑</a> · <a href="https://github.com/mansahaj/macbook-homelab">GitHub repository</a></footer>
@@ -691,13 +834,14 @@ multipass exec lab-security -- systemctl --failed --no-pager</code></pre>
 const routes=[
  ['Intel Mac','Multipass host','eth0 · TCP 443','Caddy accepts HTTPS','Core allows the host’s verified IPv4 source on this interface. Direct connections to 3000, 3001 and 9443 still hit the backend rules.'],
  ['Second Mac','Private tailnet','Tailscale Serve · TCP 443','Caddy accepts HTTPS','Serve forwards the encrypted connection to Caddy. The same three names resolve to the Tailscale address on this Mac. SSH uses its own connection.'],
+ ['Direct port','Mac requests Grafana directly','eth0 · TCP 3000','Backend rule drops packet','The host exception applies only to the management table. The next table still checks port 3000, so this request never reaches Grafana.'],
  ['Security VM','Neighbour on the VM subnet','eth0 · TCP 22 or 443','Dropped before the service','Core’s segmentation rule drops these attempts even during maintenance on Security. In experiment mode, Security also restricts outgoing connections.']
 ];
 const paths=document.getElementById('paths');
 function choose(i){
  const [,source,link,result,description]=routes[i];
  for (const [n,b] of [...paths.children].entries()) b.setAttribute('aria-pressed',String(i===n));
- document.getElementById('route').innerHTML='<div class="node">'+source+'</div><div class="arr">'+link+'</div><div class="end '+(i===2?'stop':'')+'"><b>'+result+'</b></div>';
+ document.getElementById('route').innerHTML='<div class="node">'+source+'</div><div class="arr">'+link+'</div><div class="end '+(i>=2?'stop':'')+'"><b>'+result+'</b></div>';
  document.getElementById('explain').textContent=description;
 }
 routes.forEach(([name],i)=>{
