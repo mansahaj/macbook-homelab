@@ -1,0 +1,9 @@
+table inet segmentation {
+    chain protect_management {
+        type filter hook prerouting priority -115; policy accept;
+        iifname "eth0" ip saddr @HOST@ return
+        iifname "eth0" fib daddr type local tcp dport 22 counter drop
+        iifname "eth0" fib daddr type local tcp dport 443 counter drop
+        iifname "eth0" fib daddr type local udp dport 443 counter drop
+    }
+}

@@ -1,0 +1,17 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    environment:
+      CORE_IP: "${CORE_IP:?}"
+    ports: ["${CORE_IP:?}:443:443", "127.0.0.1:8443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./portainer.crt:/etc/caddy/portainer.crt:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  caddy_data:
+  caddy_config:

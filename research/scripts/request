@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(hostname -s) == lab-security ]]
+sudo nft list table inet lab_egress >/dev/null
+sudo docker run --rm --pull never --network research-net --cap-drop ALL \
+  --security-opt no-new-privileges:true --read-only --user 65534:65534 \
+  --memory 32m --cpus 0.25 --pids-limit 16 busybox:1.37 \
+  wget -T 5 -qO- http://http-honeypot:8080/documents/inventory.txt

@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(hostname -s) == lab-security && $EUID == 0 ]] || exit 1
+cd "$(dirname "$0")/../configs/firewall"
+[[ ! -e /etc/systemd/system/lab-egress.service ]] || { echo "Fresh VM only."; exit 1; }
+install -d /etc/homelab
+# Use the active resolver and NTP addresses shown by systemd.
+python3 - "$@" <<'PY'
+from ipaddress import ip_address
+from pathlib import Path
+import sys
+dns, ntp, *v6 = sys.argv[1:]
+assert len(v6) <= 1
+s = Path('egress.nft.in').read_text()
+if not v6:
+    s = '\n'.join(x for x in s.splitlines() if '@DNS6@' not in x) + '\n'
+for key, value, version in [('DNS4',dns,4), ('NTP',ntp,4)] + [('DNS6',v,6) for v in v6]:
+    a = ip_address(value)
+    if a.version != version:
+        raise ValueError(value)
+    s = s.replace('@'+key+'@', str(a))
+Path('/etc/homelab/egress.nft').write_text(s)
+PY
+nft -c -f /etc/homelab/egress.nft
+install -m755 ../../scripts/lab-mode /usr/local/sbin/
+install -Dm644 firewall.conf /etc/systemd/system/docker.service.d/firewall.conf
+install -m644 lab-egress.service /etc/systemd/system/
+systemctl daemon-reload
+systemd-run --unit=research-rollback --on-active=10m /usr/sbin/nft delete table inet lab_egress
+systemctl start lab-egress
+systemctl restart docker
+docker network create --driver bridge --internal \
+  --opt com.docker.network.bridge.gateway_mode_ipv4=isolated \
+  --opt com.docker.network.bridge.name=br-research --subnet 172.30.0.0/24 research-net

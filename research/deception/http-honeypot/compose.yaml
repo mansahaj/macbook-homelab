@@ -1,0 +1,24 @@
+services:
+  http-honeypot:
+    image: busybox:1.37
+    container_name: http-honeypot
+    pull_policy: never
+    user: "65534:65534"
+    read_only: true
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    volumes: ["./www:/www:ro"]
+    command: ["httpd", "-f", "-vv", "-p", "8080", "-h", "/www"]
+    networks: [research-net]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+networks:
+  research-net:
+    external: true

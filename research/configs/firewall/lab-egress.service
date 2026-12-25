@@ -1,0 +1,14 @@
+[Unit]
+Description=Homelab Security VM Egress Restrictions
+DefaultDependencies=no
+After=local-fs.target
+Wants=network-pre.target
+Before=network-pre.target docker.service shutdown.target
+Conflicts=shutdown.target
+[Service]
+Type=oneshot
+ExecStartPre=/usr/sbin/nft -c -f /etc/homelab/egress.nft
+ExecStart=/usr/local/sbin/lab-mode experiment
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

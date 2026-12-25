@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(hostname -s) == lab-security ]] || exit 1
+rules=/etc/homelab/egress.nft
+tables=$(nft list tables)
+active() { grep -Fxq 'table inet lab_egress' <<< "$tables"; }
+case "${1:-status}" in
+    experiment)
+        if ! active; then
+            nft -c -f "$rules"
+            nft -f "$rules"
+        fi
+        nft list table inet lab_egress
+        ;;
+    maintenance)
+        if systemctl is-active --quiet docker && [[ -n $(docker ps -q) ]]; then
+            echo 'Stop all containers first.' >&2
+            exit 1
+        fi
+        if active; then nft delete table inet lab_egress; fi
+        echo 'Maintenance mode: lab_egress absent'
+        ;;
+    status)
+        if active; then nft list table inet lab_egress
+        else echo 'Maintenance mode: lab_egress absent'; fi
+        ;;
+    *) echo 'Use experiment, maintenance or status' >&2; exit 2 ;;
+esac

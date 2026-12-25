@@ -1,0 +1,56 @@
+#!/bin/bash
+# Run once as ubuntu in a fresh Multipass shell.
+set -euo pipefail
+[[ $(hostname -s) == lab-core && $EUID != 0 ]] || exit 1
+cd "$(dirname "$0")/.."
+read -r client port ip dest <<< "${SSH_CONNECTION:?Use multipass shell lab-core}"
+gateway=$(ip -4 route show default dev eth0 | awk 'NR==1 {print $3}')
+[[ $client == "$gateway" && $ip =~ ^[0-9.]+$ ]] || { echo 'Check SSH client and eth0 gateway'; exit 1; }
+[[ ! -e /etc/systemd/system/homelab-segmentation.service ]] || { echo "Fresh VM only. See recovery instructions."; exit 1; }
+sudo install -d /etc/homelab
+for d in infrastructure/{portainer,caddy} monitoring/{metrics,uptime-kuma}; do
+  printf 'CORE_IP=%s\n' "$ip" > "$d/.env"
+done
+secret=monitoring/metrics/grafana.secret
+if [[ ! -f $secret ]]; then
+  (umask 077; openssl rand -hex 24 > "$secret")
+  sudo chown 472 "$secret"
+fi
+for d in infrastructure/{portainer,caddy} monitoring/{metrics,uptime-kuma,cadvisor,logging}; do
+  (cd "$d" && sudo docker compose pull)
+done
+(
+ cd security/firewall
+ sed "s/@HOST@/$client/" segmentation.nft.in > segmentation.nft
+ for rule in homelab segmentation; do
+   sudo nft -c -f "$rule.nft"
+   sudo install -m644 "$rule.nft" /etc/homelab/
+ done
+ sudo install -m644 *.service /etc/systemd/system/
+ sudo systemctl daemon-reload
+ sudo systemctl enable --now homelab-firewall
+ sudo systemd-run --unit=segmentation-rollback --on-active=15m /usr/sbin/nft delete table inet segmentation
+ sudo systemctl start homelab-segmentation
+)
+sudo install -Dm644 monitoring/metrics/local.conf /etc/systemd/system/prometheus-node-exporter.service.d/local.conf
+sudo systemctl daemon-reload
+sudo systemctl enable prometheus-node-exporter
+sudo systemctl restart prometheus-node-exporter
+sudo systemctl enable --now docker
+for d in monitoring/{cadvisor,metrics,logging,uptime-kuma} infrastructure/portainer; do
+  (cd "$d" && sudo docker compose up -d)
+done
+cd infrastructure/caddy
+pid=$(sudo docker inspect -f '{{.State.Pid}}' portainer)
+[[ $pid -gt 0 ]]
+for try in {1..15}; do
+  if sudo nsenter -t "$pid" -n openssl s_client -connect 127.0.0.1:9443 -servername localhost </dev/null 2>/dev/null |
+     openssl x509 -outform PEM > portainer.crt.tmp 2>/dev/null; then
+    mv portainer.crt.tmp portainer.crt
+    sudo docker compose up -d
+    exit 0
+  fi
+  sleep 1
+done
+echo 'Portainer TLS did not become ready. Check sudo docker logs portainer.' >&2
+exit 1

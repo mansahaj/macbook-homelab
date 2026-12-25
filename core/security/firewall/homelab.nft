@@ -1,0 +1,8 @@
+table inet homelab {
+    chain protect_backends {
+        type filter hook prerouting priority -110; policy accept;
+        iifname { "eth0", "tailscale0" } fib daddr type local tcp dport 3000 counter drop
+        iifname { "eth0", "tailscale0" } fib daddr type local tcp dport 3001 counter drop
+        iifname { "eth0", "tailscale0" } fib daddr type local tcp dport 9443 counter drop
+    }
+}

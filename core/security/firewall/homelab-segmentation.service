@@ -1,0 +1,11 @@
+[Unit]
+Description=Homelab segmentation
+After=local-fs.target nftables.service
+Before=docker.service
+[Service]
+Type=oneshot
+ExecStartPre=/usr/sbin/nft -c -f /etc/homelab/segmentation.nft
+ExecStart=/usr/sbin/nft -f /etc/homelab/segmentation.nft
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

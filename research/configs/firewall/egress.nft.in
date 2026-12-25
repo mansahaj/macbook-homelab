@@ -1,0 +1,20 @@
+table inet lab_egress {
+    chain output {
+        type filter hook output priority 0; policy drop;
+        oifname "lo" accept
+        ct direction reply ct state established,related accept
+        udp sport 68 udp dport 67 accept
+        udp sport 546 udp dport 547 accept
+        ip daddr @DNS4@ udp dport 53 accept
+        ip daddr @DNS4@ tcp dport 53 accept
+        oifname "eth0" ip6 daddr @DNS6@ udp dport 53 accept
+        oifname "eth0" ip6 daddr @DNS6@ tcp dport 53 accept
+        ip daddr @NTP@ udp dport 123 accept
+        icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
+        counter drop
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        counter drop
+    }
+}

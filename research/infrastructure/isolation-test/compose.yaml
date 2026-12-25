@@ -1,0 +1,26 @@
+x-hardening: &hardening
+  image: busybox:1.37
+  pull_policy: never
+  user: "65534:65534"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  cpus: 0.25
+  pids_limit: 32
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777
+  networks: [research-net]
+  restart: "no"
+services:
+  test-server:
+    <<: *hardening
+    container_name: isolation-server
+    command: ["sh", "-c", "echo 'Internal research service operational' > /tmp/index.html && exec httpd -f -p 8080 -h /tmp"]
+  test-client:
+    <<: *hardening
+    container_name: isolation-client
+    command: ["sleep", "3600"]
+networks:
+  research-net:
+    external: true

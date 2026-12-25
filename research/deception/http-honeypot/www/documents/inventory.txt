@@ -1,0 +1,10 @@
+Northstar Operations
+Equipment Inventory
+
+Asset ID,Category,Status
+NS-001,Workstation,Active
+NS-002,Printer,Maintenance
+NS-003,Monitor,Active
+NS-004,Laptop,Allocated
+
+Synthetic research document.

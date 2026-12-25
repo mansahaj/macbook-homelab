@@ -1,0 +1,23 @@
+{
+    auto_https disable_redirects
+}
+grafana.home.arpa {
+    tls internal
+    reverse_proxy {$CORE_IP}:3000
+    log
+}
+uptime.home.arpa {
+    tls internal
+    reverse_proxy {$CORE_IP}:3001
+    log
+}
+portainer.home.arpa {
+    tls internal
+    reverse_proxy https://{$CORE_IP}:9443 {
+        transport http {
+            tls_server_name localhost
+            tls_trust_pool file /etc/caddy/portainer.crt
+        }
+    }
+    log
+}
