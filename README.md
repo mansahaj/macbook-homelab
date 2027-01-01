@@ -15,6 +15,7 @@ I built this on a six-core Intel MacBook Pro with 16 GB of RAM. One Ubuntu VM ru
 | [core](core/) | Six Compose projects, Caddy, monitoring, management firewall and the Python importer |
 | [research](research/) | Boot policy, lab-mode CLI, isolation test, HTTP decoy and synthetic documents |
 | [host](host/) | Mac log transfer and optional encrypted backup tool |
+| [ai](ai/) | Optional Mac collector and Grafana dashboard for an existing llama.cpp server |
 | [dashboards](dashboards/) | Four infrastructure dashboards alongside the root [Security Operations dashboard](security-operations.json) |
 | [tests](tests/) | Offline parser, payload, dashboard and shell checks |
 
